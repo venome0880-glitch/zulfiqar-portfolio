@@ -86,7 +86,7 @@ function ProfileCard({
 
   useEffect(() => {
     let rafId = null;
-    const startTime = performance.now() + (isPrimary ? 0 : 1800);
+    const startTime = performance.now();
 
     const tick = (nowTime) => {
       const target = tiltTargetRef.current;
@@ -122,7 +122,7 @@ function ProfileCard({
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [isPrimary]);
+  }, []);
 
   const handleCardMove = (e) => {
     if (!cardRef.current) return;
@@ -199,7 +199,6 @@ function ProfileCard({
   return (
     <div
       className="presence-float-wrap"
-      style={{ animationDelay: isPrimary ? '0s' : '1.4s' }}
       onMouseMove={handleCardMove}
       onMouseLeave={resetCardTilt}
     >
