@@ -1,15 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const LANYARD_REST_BASE = 'https://api.lanyard.rest/v1/users';
 const LANYARD_WS_URL = 'wss://api.lanyard.rest/socket';
 const DCDN_PROFILE_BASE = 'https://dcdn.dstn.to/profile';
 
-export function useLanyard(discordId) {
-  const [data, setData] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [errorCode, setErrorCode] = useState(null);
+function buildInitialMap(ids) {
+  const map = {};
+  ids.forEach((id) => {
+    map[id] = {
+      data: null,
+      profile: null,
+      loading: true,
+      error: null,
+      errorCode: null,
+    };
+  });
+  return map;
+}
+
+export function useLanyard(discordIds) {
+  const idsKey = Array.isArray(discordIds) ? discordIds.join(',') : String(discordIds || '');
+  const ids = useMemo(
+    () =>
+      idsKey
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [idsKey]
+  );
+
+  const [byId, setById] = useState(() => buildInitialMap(ids));
   const [connectionState, setConnectionState] = useState('connecting');
 
   const wsRef = useRef(null);
@@ -18,37 +38,77 @@ export function useLanyard(discordId) {
   const retryCountRef = useRef(0);
 
   useEffect(() => {
-    if (!discordId) return undefined;
+    if (!ids.length) return undefined;
 
     let cancelled = false;
     const controller = new AbortController();
+    setById(buildInitialMap(ids));
 
-    async function fetchInitial() {
+    async function fetchInitialForId(id) {
       try {
-        const res = await fetch(`${LANYARD_REST_BASE}/${discordId}`, {
+        const res = await fetch(`${LANYARD_REST_BASE}/${id}`, {
           signal: controller.signal,
         });
         const json = await res.json().catch(() => null);
         if (!res.ok) {
           if (!cancelled) {
-            setErrorCode(json?.error?.code || `http_${res.status}`);
-            setError(json?.error?.message || `Lanyard REST returned HTTP ${res.status}`);
-            setLoading(false);
+            setById((prev) => ({
+              ...prev,
+              [id]: {
+                ...prev[id],
+                loading: false,
+                errorCode: json?.error?.code || `http_${res.status}`,
+                error: json?.error?.message || `Lanyard REST returned HTTP ${res.status}`,
+              },
+            }));
           }
           return;
         }
         if (!cancelled && json?.success && json?.data) {
-          setData(json.data);
-          setError(null);
-          setErrorCode(null);
-          setLoading(false);
+          setById((prev) => ({
+            ...prev,
+            [id]: {
+              ...prev[id],
+              data: json.data,
+              loading: false,
+              error: null,
+              errorCode: null,
+            },
+          }));
           setConnectionState((prev) => (prev === 'live' ? 'live' : 'rest'));
         }
       } catch (err) {
         if (!cancelled && err.name !== 'AbortError') {
-          setError(err.message || 'Unable to load Discord presence');
-          setLoading(false);
+          setById((prev) => ({
+            ...prev,
+            [id]: {
+              ...prev[id],
+              loading: false,
+              error: err.message || 'Unable to load Discord presence',
+            },
+          }));
         }
+      }
+    }
+
+    async function fetchProfileForId(id) {
+      try {
+        const res = await fetch(`${DCDN_PROFILE_BASE}/${id}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && json?.user) {
+          setById((prev) => ({
+            ...prev,
+            [id]: {
+              ...prev[id],
+              profile: json,
+            },
+          }));
+        }
+      } catch {
+        // Fallback smoothly to Lanyard public_flags badges
       }
     }
 
@@ -82,14 +142,14 @@ export function useLanyard(discordId) {
           try {
             const payload = JSON.parse(event.data);
 
-            // Op 1: Hello -> send Op 2 subscribe + start heartbeat
+            // Op 1: Hello -> subscribe to all configured IDs + start heartbeat
             if (payload.op === 1 && payload.d?.heartbeat_interval) {
               const interval = payload.d.heartbeat_interval;
               if (ws.readyState === WebSocket.OPEN) {
                 ws.send(
                   JSON.stringify({
                     op: 2,
-                    d: { subscribe_to_id: discordId },
+                    d: ids.length === 1 ? { subscribe_to_id: ids[0] } : { subscribe_to_ids: ids },
                   })
                 );
               }
@@ -101,17 +161,52 @@ export function useLanyard(discordId) {
               }, interval);
             }
 
-            // Op 0: INIT_STATE / PRESENCE_UPDATE
-            if (
-              payload.op === 0 &&
-              (payload.t === 'INIT_STATE' || payload.t === 'PRESENCE_UPDATE') &&
-              payload.d
-            ) {
-              setData(payload.d);
-              setLoading(false);
-              setError(null);
-              setErrorCode(null);
-              setConnectionState('live');
+            // Op 0: INIT_STATE (single or map keyed by userId) / PRESENCE_UPDATE
+            if (payload.op === 0 && payload.d) {
+              if (payload.t === 'INIT_STATE') {
+                setById((prev) => {
+                  const next = { ...prev };
+                  if (ids.length === 1 && payload.d.discord_user) {
+                    const id = ids[0];
+                    next[id] = {
+                      ...next[id],
+                      data: payload.d,
+                      loading: false,
+                      error: null,
+                      errorCode: null,
+                    };
+                  } else {
+                    ids.forEach((id) => {
+                      if (payload.d[id]) {
+                        next[id] = {
+                          ...next[id],
+                          data: payload.d[id],
+                          loading: false,
+                          error: null,
+                          errorCode: null,
+                        };
+                      }
+                    });
+                  }
+                  return next;
+                });
+                setConnectionState('live');
+              } else if (payload.t === 'PRESENCE_UPDATE') {
+                const targetId = payload.d.user_id || payload.d.discord_user?.id;
+                if (targetId && ids.includes(targetId)) {
+                  setById((prev) => ({
+                    ...prev,
+                    [targetId]: {
+                      ...prev[targetId],
+                      data: payload.d,
+                      loading: false,
+                      error: null,
+                      errorCode: null,
+                    },
+                  }));
+                  setConnectionState('live');
+                }
+              }
             }
           } catch {
             // Ignore malformed socket frames
@@ -140,26 +235,15 @@ export function useLanyard(discordId) {
       }
     }
 
-    async function fetchProfile() {
-      try {
-        const res = await fetch(`${DCDN_PROFILE_BASE}/${discordId}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        if (!cancelled && json?.user) {
-          setProfile(json);
-        }
-      } catch {
-        // Fallback smoothly to Lanyard public_flags badges
-      }
-    }
-
-    fetchInitial();
-    fetchProfile();
+    ids.forEach((id) => {
+      fetchInitialForId(id);
+      fetchProfileForId(id);
+    });
     connectWebSocket();
 
-    const profileRefreshTimer = setInterval(fetchProfile, 60000);
+    const profileRefreshTimer = setInterval(() => {
+      ids.forEach((id) => fetchProfileForId(id));
+    }, 60000);
 
     return () => {
       cancelled = true;
@@ -171,7 +255,7 @@ export function useLanyard(discordId) {
         wsRef.current = null;
       }
     };
-  }, [discordId]);
+  }, [ids]);
 
-  return { data, profile, loading, error, errorCode, connectionState };
+  return { byId, connectionState };
 }

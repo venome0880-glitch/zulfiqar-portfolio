@@ -1,18 +1,32 @@
 import { useState } from 'react';
 import { Check, Copy, ExternalLink, Mail, Send } from 'lucide-react';
-import { CONTACT_CONFIG, DISCORD_ID } from '../config/portfolio';
+import { CONTACT_CONFIG, DISCORD_ID, DISCORD_PROFILES } from '../config/portfolio';
 import { SocialIconSvg } from './SocialIcons';
 
-export default function ContactSection({ lanyard, onNotify }) {
+export default function ContactSection({ byId, onNotify }) {
   const [copiedId, setCopiedId] = useState(null);
-  const kv = lanyard?.kv || {};
-  const discordUsername = lanyard?.discord_user?.username
-    ? `@${lanyard.discord_user.username}`
-    : CONTACT_CONFIG.discord.fallbackHandle;
+  const primaryKv = byId[DISCORD_ID]?.data?.kv || {};
 
-  const instagramUrl = kv.instagram || CONTACT_CONFIG.instagram.url;
-  const instagramHandle = kv.instagram_handle || CONTACT_CONFIG.instagram.handle;
-  const emailAddress = kv.email || CONTACT_CONFIG.email.address;
+  const instagramUrl = primaryKv.instagram || CONTACT_CONFIG.instagram.url;
+  const instagramHandle = primaryKv.instagram_handle || CONTACT_CONFIG.instagram.handle;
+  const emailAddress = primaryKv.email || CONTACT_CONFIG.email.address;
+
+  const discordChannels = DISCORD_PROFILES.map((profile) => {
+    const user = byId[profile.id]?.data?.discord_user;
+    const handle = user?.username ? `@${user.username}` : `ID: ${profile.id}`;
+    return {
+      id: `discord-${profile.id}`,
+      name: CONTACT_CONFIG.discord.label,
+      tag: profile.label,
+      value: handle,
+      url: `https://discord.com/users/${profile.id}`,
+      icon: (
+        <span style={{ color: '#818cf8', width: 18, height: 18, display: 'flex' }}>
+          <SocialIconSvg id="discord" />
+        </span>
+      ),
+    };
+  });
 
   const channels = [
     instagramUrl && instagramHandle
@@ -22,7 +36,6 @@ export default function ContactSection({ lanyard, onNotify }) {
           tag: CONTACT_CONFIG.instagram.subtitle,
           value: instagramHandle,
           url: instagramUrl,
-          iconColor: '#f472b6',
           icon: (
             <span style={{ color: '#f472b6', width: 18, height: 18, display: 'flex' }}>
               <SocialIconSvg id="instagram" />
@@ -30,19 +43,7 @@ export default function ContactSection({ lanyard, onNotify }) {
           ),
         }
       : null,
-    {
-      id: 'discord',
-      name: CONTACT_CONFIG.discord.label,
-      tag: CONTACT_CONFIG.discord.subtitle,
-      value: discordUsername,
-      url: `https://discord.com/users/${DISCORD_ID}`,
-      iconColor: '#818cf8',
-      icon: (
-        <span style={{ color: '#818cf8', width: 18, height: 18, display: 'flex' }}>
-          <SocialIconSvg id="discord" />
-        </span>
-      ),
-    },
+    ...discordChannels,
     emailAddress
       ? {
           id: 'email',
@@ -50,7 +51,6 @@ export default function ContactSection({ lanyard, onNotify }) {
           tag: CONTACT_CONFIG.email.subtitle,
           value: emailAddress,
           url: `mailto:${emailAddress}`,
-          iconColor: '#e2e8f0',
           icon: <Mail size={18} style={{ color: '#e2e8f0' }} />,
         }
       : null,

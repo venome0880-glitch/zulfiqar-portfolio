@@ -3,6 +3,7 @@ import {
   CUSTOM_AUDIO_URL,
   DEFAULT_BRAND_NAME,
   DISCORD_ID,
+  DISCORD_IDS,
   HERO_TITLE_OVERRIDE,
 } from './config/portfolio';
 import { useLanyard } from './hooks/useLanyard';
@@ -30,25 +31,38 @@ const PARTICLES = [
 ];
 
 export default function App() {
-  const { data: lanyard, profile, loading, errorCode } = useLanyard(DISCORD_ID);
+  const { byId } = useLanyard(DISCORD_IDS);
   const [activeSection, setActiveSection] = useState('home');
   const [entered, setEntered] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
+  const primaryLanyard = useMemo(() => {
+    for (const id of DISCORD_IDS) {
+      const candidate = byId[id]?.data;
+      if (candidate?.discord_status && candidate.discord_status !== 'offline') {
+        return candidate;
+      }
+    }
+    for (const id of DISCORD_IDS) {
+      if (byId[id]?.data) return byId[id].data;
+    }
+    return byId[DISCORD_ID]?.data || null;
+  }, [byId]);
+
   const handleEnter = useCallback(() => {
     if (entered) return;
-    const audioSource = lanyard?.kv?.music || CUSTOM_AUDIO_URL || null;
+    const audioSource = primaryLanyard?.kv?.music || CUSTOM_AUDIO_URL || null;
     ambientAudio.unlock(audioSource);
     setEntered(true);
-  }, [entered, lanyard]);
+  }, [entered, primaryLanyard]);
 
   const brandTitle = useMemo(() => {
     if (HERO_TITLE_OVERRIDE) return HERO_TITLE_OVERRIDE;
-    if (lanyard?.kv?.title) return lanyard.kv.title;
-    const user = lanyard?.discord_user;
+    if (primaryLanyard?.kv?.title) return primaryLanyard.kv.title;
+    const user = primaryLanyard?.discord_user;
     return (user?.global_name || user?.display_name || user?.username || DEFAULT_BRAND_NAME).toUpperCase();
-  }, [lanyard]);
+  }, [primaryLanyard]);
 
   // Keep document title synchronized with live Discord display name
   useEffect(() => {
@@ -115,22 +129,13 @@ export default function App() {
       </div>
 
       <EnterOverlay visible={!entered} onEnter={handleEnter} brandTitle={brandTitle} />
-      <Navbar lanyard={lanyard} activeSection={activeSection} brandTitle={brandTitle} />
+      <Navbar lanyard={primaryLanyard} activeSection={activeSection} brandTitle={brandTitle} />
 
       <main className="page-shell">
         <Hero brandTitle={brandTitle} />
-        <PresenceCard
-          lanyard={lanyard}
-          profile={profile}
-          loading={loading}
-          errorCode={errorCode}
-          onNotify={showToast}
-        />
-        <ShowcaseMatrix lanyard={lanyard} brandTitle={brandTitle} />
-        <ContactSection
-          lanyard={lanyard}
-          onNotify={showToast}
-        />
+        <PresenceCard byId={byId} onNotify={showToast} />
+        <ShowcaseMatrix lanyard={primaryLanyard} brandTitle={brandTitle} />
+        <ContactSection byId={byId} onNotify={showToast} />
       </main>
 
       {toast && (

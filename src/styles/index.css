@@ -487,13 +487,24 @@ a {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 110px 20px;
+  padding: 110px 24px;
   position: relative;
+}
+
+.presence-cards-grid {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 32px;
 }
 
 .presence-float-wrap {
   position: relative;
-  width: min(440px, 100%);
+  width: min(430px, 100%);
+  flex: 0 1 430px;
   animation: floatCardSlow 6.8s ease-in-out infinite;
 }
 

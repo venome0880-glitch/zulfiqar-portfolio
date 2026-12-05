@@ -15,9 +15,7 @@ import {
   AUDIO_TRACK_META,
   CUSTOM_AUDIO_URL,
   CUSTOM_BANNER_URL,
-  DEFAULT_BRAND_NAME,
-  DEFAULT_USERNAME,
-  DISCORD_ID,
+  DISCORD_PROFILES,
   SOCIAL_LINKS,
 } from '../config/portfolio';
 import {
@@ -33,227 +31,52 @@ import {
 import { ambientAudio } from '../utils/ambientAudio';
 import { SocialIconSvg } from './SocialIcons';
 
-export default function PresenceCard({ lanyard, profile, loading, errorCode, onNotify }) {
+function ProfileCard({
+  profileConfig,
+  entry,
+  isPrimary,
+  displayedViews,
+  musicOn,
+  awaitingGesture,
+  volumePct,
+  onToggleMusic,
+  onCycleVolume,
+  onNotify,
+}) {
+  const discordId = profileConfig.id;
+  const lanyard = entry?.data || null;
+  const profile = entry?.profile || null;
+  const loading = entry?.loading ?? true;
+  const errorCode = entry?.errorCode || null;
+
   const user = lanyard?.discord_user;
   const kv = lanyard?.kv || {};
   const statusMeta = getStatusMeta(lanyard?.discord_status);
 
-  const avatarUrl = getAvatarUrl(user || { id: DISCORD_ID }, 512);
+  const avatarUrl = getAvatarUrl(user || { id: discordId }, 512);
   const decorationUrl = getAvatarDecorationUrl(user, 240);
   const nameplate = getNameplateAssets(user);
   const clanTag = getClanTag(user) || getClanTag(profile?.user);
   const badges = getProfileBadges(profile, user?.public_flags);
 
   const displayName =
-    user?.global_name || user?.display_name || user?.username || (loading ? 'SYNCING...' : DEFAULT_BRAND_NAME);
-  const username = user?.username || DEFAULT_USERNAME;
+    user?.global_name ||
+    user?.display_name ||
+    user?.username ||
+    (loading ? 'SYNCING...' : profileConfig.fallbackDisplayName);
+  const username = user?.username || profileConfig.fallbackUsername;
 
   const activities = lanyard?.activities || [];
   const customStatus = activities.find((a) => a.type === 4);
   const primaryActivity = activities.find((a) => a.type !== 4);
   const spotify = lanyard?.listening_to_spotify ? lanyard?.spotify : null;
 
-  // Live ticker for Spotify & activity timers
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!spotify && !primaryActivity?.timestamps?.start) return undefined;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [spotify, primaryActivity?.timestamps?.start]);
-
-  // Honest visitor counter stored in localStorage, optionally overridden by Lanyard KV `views`
-  const [views, setViews] = useState(1);
-  useEffect(() => {
-    try {
-      const storageKey = `portfolio_views_${DISCORD_ID}`;
-      const existing = Number(localStorage.getItem(storageKey) || '0');
-      const next = existing + 1;
-      localStorage.setItem(storageKey, String(next));
-      setViews(next);
-    } catch {
-      setViews(1);
-    }
-  }, []);
-
-  const displayedViews = kv.views ? Number(kv.views) || views : views;
-
-  // Interactive audio toggle, volume cycle & viewport auto-play / auto-pause
-  const sectionRef = useRef(null);
-  const inViewRef = useRef(false);
-  const manuallyPausedRef = useRef(false);
-  const [musicOn, setMusicOn] = useState(false);
-  const [awaitingGesture, setAwaitingGesture] = useState(false);
-  const [volumePct, setVolumePct] = useState(50);
-
-  const volumeRef = useRef(volumePct);
-  volumeRef.current = volumePct;
-
-  const audioSource = kv.music || CUSTOM_AUDIO_URL || null;
-  const audioSourceRef = useRef(audioSource);
-  audioSourceRef.current = audioSource;
-
-  const attemptAutoPlay = useCallback(async () => {
-    if (!inViewRef.current || manuallyPausedRef.current) return;
-    ambientAudio.setVolume(volumeRef.current / 100);
-    const started = await ambientAudio.start(audioSourceRef.current);
-    if (!inViewRef.current || manuallyPausedRef.current) {
-      ambientAudio.stop();
-      setMusicOn(false);
-      return;
-    }
-    if (started) {
-      setMusicOn(true);
-      setAwaitingGesture(false);
-    } else {
-      setMusicOn(false);
-      setAwaitingGesture(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return undefined;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-
-        if (entry.isIntersecting) {
-          inViewRef.current = true;
-          if (!manuallyPausedRef.current) {
-            attemptAutoPlay();
-          }
-        } else {
-          inViewRef.current = false;
-          manuallyPausedRef.current = false;
-          setAwaitingGesture(false);
-          ambientAudio.stop();
-          setMusicOn(false);
-        }
-      },
-      { threshold: 0.35 }
-    );
-
-    observer.observe(el);
-
-    return () => {
-      observer.disconnect();
-      ambientAudio.stopImmediate();
-    };
-  }, [attemptAutoPlay]);
-
-  // Pre-unlock audio on genuine user activation events anywhere on the page
-  // so scrolling into Presence auto-plays immediately
-  useEffect(() => {
-    const handleUserActivation = async (e) => {
-      if (e.target?.closest?.('.presence-music-controls')) return;
-      if (inViewRef.current && !manuallyPausedRef.current && !ambientAudio.isPlaying) {
-        attemptAutoPlay();
-      } else {
-        await ambientAudio.unlock(audioSourceRef.current);
-      }
-    };
-
-    window.addEventListener('click', handleUserActivation, { passive: true });
-    window.addEventListener('pointerup', handleUserActivation, { passive: true });
-    window.addEventListener('touchend', handleUserActivation, { passive: true });
-    window.addEventListener('keydown', handleUserActivation, { passive: true });
-
-    return () => {
-      window.removeEventListener('click', handleUserActivation);
-      window.removeEventListener('pointerup', handleUserActivation);
-      window.removeEventListener('touchend', handleUserActivation);
-      window.removeEventListener('keydown', handleUserActivation);
-    };
-  }, [attemptAutoPlay]);
-
-  const toggleMusic = async () => {
-    if (musicOn) {
-      manuallyPausedRef.current = true;
-      setAwaitingGesture(false);
-      ambientAudio.stop();
-      setMusicOn(false);
-    } else {
-      manuallyPausedRef.current = false;
-      ambientAudio.setVolume(volumePct / 100);
-      const started = await ambientAudio.start(audioSource);
-      if (started) {
-        setMusicOn(true);
-        setAwaitingGesture(false);
-      }
-    }
-  };
-
-  const cycleVolume = async () => {
-    const steps = [25, 50, 75, 100];
-    const next = steps[(steps.indexOf(volumePct) + 1) % steps.length];
-    setVolumePct(next);
-    ambientAudio.setVolume(next / 100);
-    if (!musicOn) {
-      manuallyPausedRef.current = false;
-      const started = await ambientAudio.start(audioSource);
-      if (started) {
-        setMusicOn(true);
-        setAwaitingGesture(false);
-      }
-    }
-  };
-
-  // Active platform indicator badge on bottom-left of avatar
-  const renderPlatformBadge = () => {
-    if (lanyard?.active_on_discord_desktop) {
-      return { icon: <Monitor size={12} strokeWidth={2.4} />, title: 'Active on Desktop' };
-    }
-    if (lanyard?.active_on_discord_mobile) {
-      return { icon: <Smartphone size={12} strokeWidth={2.4} />, title: 'Active on Mobile' };
-    }
-    if (lanyard?.active_on_discord_web) {
-      return { icon: <Globe size={12} strokeWidth={2.4} />, title: 'Active on Web' };
-    }
-    return {
-      icon: <span style={{ fontWeight: 900, fontSize: '12px', lineHeight: 1 }}>!</span>,
-      title: `Status: ${statusMeta.label}`,
-    };
-  };
-
-  const platformBadge = renderPlatformBadge();
-
-  // Banner priority: KV banner -> CUSTOM_BANNER_URL -> Nameplate asset -> Monochrome avatar backdrop
-  const customBanner = kv.banner || CUSTOM_BANNER_URL;
-
-  // Spotify progress calculation
-  let spotifyProgress = 0;
-  let spotifyElapsed = '0:00';
-  let spotifyTotal = '0:00';
-  if (spotify?.timestamps?.start && spotify?.timestamps?.end) {
-    const total = spotify.timestamps.end - spotify.timestamps.start;
-    const elapsed = Math.max(0, Math.min(total, now - spotify.timestamps.start));
-    spotifyProgress = total > 0 ? (elapsed / total) * 100 : 0;
-    spotifyElapsed = formatTimeMs(elapsed);
-    spotifyTotal = formatTimeMs(total);
-  }
-
-  const statusText =
-    customStatus?.state ||
-    (primaryActivity
-      ? `${primaryActivity.name}`
-      : errorCode === 'user_not_monitored'
-        ? 'Join discord.gg/lanyard for live sync'
-        : `Currently ${statusMeta.label.toLowerCase()}`);
-
-  const handleSocialClick = (e, item, resolvedUrl) => {
-    if (item.id === 'discord' && item.copyValue) {
-      const textToCopy = user?.username || DISCORD_ID;
-      navigator.clipboard?.writeText(textToCopy).catch(() => { });
-      onNotify?.(`Copied Discord ${textToCopy} & opened profile`);
-    }
-    if (resolvedUrl.startsWith('#')) {
-      e.preventDefault();
-      const el = document.querySelector(resolvedUrl);
-      el?.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
 
   const cardRef = useRef(null);
   const glareRef = useRef(null);
@@ -263,7 +86,7 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
 
   useEffect(() => {
     let rafId = null;
-    const startTime = performance.now();
+    const startTime = performance.now() + (isPrimary ? 0 : 1800);
 
     const tick = (nowTime) => {
       const target = tiltTargetRef.current;
@@ -271,8 +94,8 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
 
       if (!pointerActiveRef.current) {
         const t = (nowTime - startTime) * 0.001;
-        target.rx = Math.cos(t * 0.9) * 3.2;
-        target.ry = Math.sin(t * 0.75) * 4.5;
+        target.rx = Math.cos(t * 0.9) * 3.0;
+        target.ry = Math.sin(t * 0.75) * 4.2;
         target.gx = 50 + Math.sin(t * 0.75) * 18;
         target.gy = 35 + Math.cos(t * 0.9) * 14;
         target.go = 0.25;
@@ -299,13 +122,13 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [isPrimary]);
 
-  const handleSectionMove = (e) => {
+  const handleCardMove = (e) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const rawX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width * 0.85);
-    const rawY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height * 0.85);
+    const rawX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width * 0.75);
+    const rawY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height * 0.75);
     const nx = Math.max(-1, Math.min(1, rawX));
     const ny = Math.max(-1, Math.min(1, rawY));
 
@@ -323,22 +146,71 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
     pointerActiveRef.current = false;
   };
 
+  const renderPlatformBadge = () => {
+    if (lanyard?.active_on_discord_desktop) {
+      return { icon: <Monitor size={12} strokeWidth={2.4} />, title: 'Active on Desktop' };
+    }
+    if (lanyard?.active_on_discord_mobile) {
+      return { icon: <Smartphone size={12} strokeWidth={2.4} />, title: 'Active on Mobile' };
+    }
+    if (lanyard?.active_on_discord_web) {
+      return { icon: <Globe size={12} strokeWidth={2.4} />, title: 'Active on Web' };
+    }
+    return {
+      icon: <span style={{ fontWeight: 900, fontSize: '12px', lineHeight: 1 }}>!</span>,
+      title: `Status: ${statusMeta.label}`,
+    };
+  };
+
+  const platformBadge = renderPlatformBadge();
+  const customBanner = kv.banner || CUSTOM_BANNER_URL;
+
+  let spotifyProgress = 0;
+  let spotifyElapsed = '0:00';
+  let spotifyTotal = '0:00';
+  if (spotify?.timestamps?.start && spotify?.timestamps?.end) {
+    const total = spotify.timestamps.end - spotify.timestamps.start;
+    const elapsed = Math.max(0, Math.min(total, now - spotify.timestamps.start));
+    spotifyProgress = total > 0 ? (elapsed / total) * 100 : 0;
+    spotifyElapsed = formatTimeMs(elapsed);
+    spotifyTotal = formatTimeMs(total);
+  }
+
+  const statusText =
+    customStatus?.state ||
+    (primaryActivity
+      ? `${primaryActivity.name}`
+      : errorCode === 'user_not_monitored'
+        ? 'Join discord.gg/lanyard for live sync'
+        : `Currently ${statusMeta.label.toLowerCase()}`);
+
+  const handleSocialClick = (e, item, resolvedUrl) => {
+    if (item.id === 'discord') {
+      const textToCopy = user?.username || discordId;
+      navigator.clipboard?.writeText(textToCopy).catch(() => {});
+      onNotify?.(`Copied Discord ${textToCopy} & opened profile`);
+    }
+    if (resolvedUrl.startsWith('#')) {
+      e.preventDefault();
+      document.querySelector(resolvedUrl)?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
-    <section
-      id="presence"
-      ref={sectionRef}
-      className="presence-section"
-      onMouseMove={handleSectionMove}
+    <div
+      className="presence-float-wrap"
+      style={{ animationDelay: isPrimary ? '0s' : '1.4s' }}
+      onMouseMove={handleCardMove}
       onMouseLeave={resetCardTilt}
     >
-      <div className="presence-float-wrap">
-        <div className="presence-halo" aria-hidden="true" />
-        <article
-          ref={cardRef}
-          className="presence-card"
-          aria-label="Discord Live Presence Card"
-        >
+      <div className="presence-halo" aria-hidden="true" />
+      <article
+        ref={cardRef}
+        className="presence-card"
+        aria-label={`Discord Live Presence Card — ${profileConfig.label}`}
+      >
         <div ref={glareRef} className="presence-card-glare" aria-hidden="true" />
+
         {/* Banner */}
         <div className="presence-banner">
           {customBanner ? (
@@ -371,10 +243,7 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
                 className="presence-avatar-deco"
               />
             )}
-            <span
-              className="presence-platform-badge"
-              title={platformBadge.title}
-            >
+            <span className="presence-platform-badge" title={platformBadge.title}>
               {platformBadge.icon}
             </span>
             <span
@@ -404,11 +273,7 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
                   title={badge.description || badge.label}
                 >
                   {badge.iconUrl ? (
-                    <img
-                      src={badge.iconUrl}
-                      alt=""
-                      className="discord-badge-icon"
-                    />
+                    <img src={badge.iconUrl} alt="" className="discord-badge-icon" />
                   ) : (
                     <Sparkles size={11} style={{ color: badge.color }} />
                   )}
@@ -455,7 +320,7 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
             </div>
 
             <a
-              href={`https://discord.com/users/${DISCORD_ID}`}
+              href={`https://discord.com/users/${discordId}`}
               target="_blank"
               rel="noreferrer"
               className="presence-ext-btn"
@@ -535,10 +400,12 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
             </div>
           )}
 
-          {/* 2x7 Social Platform Grid */}
+          {/* Social Platform Grid */}
           <div className="social-grid" aria-label="Social links">
             {SOCIAL_LINKS.map((item) => {
-              const resolvedUrl = kv[item.kvKey] || item.url;
+              const resolvedUrl = item.useProfileDiscordUrl
+                ? `https://discord.com/users/${discordId}`
+                : kv[item.kvKey] || item.url;
               const isExternal = !resolvedUrl.startsWith('#');
               return (
                 <a
@@ -560,46 +427,223 @@ export default function PresenceCard({ lanyard, profile, loading, errorCode, onN
 
         <div className="presence-divider" />
 
-        {/* Card Footer: Views & Music Toggle */}
+        {/* Card Footer */}
         <footer className="presence-footer">
-          <div className="presence-views" title="Local portfolio profile visits">
-            <Eye size={14} />
-            <span>{displayedViews.toLocaleString()}</span>
-          </div>
+          {isPrimary ? (
+            <>
+              <div className="presence-views" title="Local portfolio profile visits">
+                <Eye size={14} />
+                <span>{displayedViews.toLocaleString()}</span>
+              </div>
 
-          <div className="presence-music-controls">
-            <button
-              type="button"
-              onClick={toggleMusic}
-              className="presence-music-btn"
-              title={
-                awaitingGesture
-                  ? `Click anywhere to play ${AUDIO_TRACK_META.title}`
-                  : musicOn
-                    ? `Pause ${AUDIO_TRACK_META.title} — ${AUDIO_TRACK_META.artist}`
-                    : `Play ${AUDIO_TRACK_META.title} — ${AUDIO_TRACK_META.artist}`
-              }
-              style={{
-                opacity: musicOn ? 1 : 0.72,
-                textShadow: musicOn ? '0 0 12px rgba(167, 139, 250, 0.5)' : 'none',
-              }}
-            >
-              {musicOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              <span>
-                {awaitingGesture ? `TAP TO PLAY (${volumePct}%)` : `MUSIC (${volumePct}%)`}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={cycleVolume}
-              className="presence-volume-step"
-              title="Cycle music volume"
-            >
-              VOL
-            </button>
-          </div>
+              <div className="presence-music-controls">
+                <button
+                  type="button"
+                  onClick={onToggleMusic}
+                  className="presence-music-btn"
+                  title={
+                    awaitingGesture
+                      ? `Click anywhere to play ${AUDIO_TRACK_META.title}`
+                      : musicOn
+                        ? `Pause ${AUDIO_TRACK_META.title} — ${AUDIO_TRACK_META.artist}`
+                        : `Play ${AUDIO_TRACK_META.title} — ${AUDIO_TRACK_META.artist}`
+                  }
+                  style={{
+                    opacity: musicOn ? 1 : 0.72,
+                    textShadow: musicOn ? '0 0 12px rgba(167, 139, 250, 0.5)' : 'none',
+                  }}
+                >
+                  {musicOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                  <span>
+                    {awaitingGesture ? `TAP TO PLAY (${volumePct}%)` : `MUSIC (${volumePct}%)`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onCycleVolume}
+                  className="presence-volume-step"
+                  title="Cycle music volume"
+                >
+                  VOL
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="presence-views" title={`Discord ID ${discordId}`}>
+                <span>{profileConfig.label.toUpperCase()}</span>
+              </div>
+              <div
+                className="presence-views"
+                style={{ color: lanyard ? '#4ade80' : '#94a3b8' }}
+              >
+                <span>{lanyard ? statusMeta.label.toUpperCase() : 'LANYARD SYNC'}</span>
+              </div>
+            </>
+          )}
         </footer>
       </article>
+    </div>
+  );
+}
+
+export default function PresenceCard({ byId, onNotify }) {
+  const sectionRef = useRef(null);
+  const inViewRef = useRef(false);
+  const manuallyPausedRef = useRef(false);
+  const [musicOn, setMusicOn] = useState(false);
+  const [awaitingGesture, setAwaitingGesture] = useState(false);
+  const [volumePct, setVolumePct] = useState(50);
+  const [views, setViews] = useState(1);
+
+  const primaryEntry = byId[DISCORD_PROFILES[0].id];
+  const primaryKv = primaryEntry?.data?.kv || {};
+
+  useEffect(() => {
+    try {
+      const storageKey = `portfolio_views_${DISCORD_PROFILES[0].id}`;
+      const existing = Number(localStorage.getItem(storageKey) || '0');
+      const next = existing + 1;
+      localStorage.setItem(storageKey, String(next));
+      setViews(next);
+    } catch {
+      setViews(1);
+    }
+  }, []);
+
+  const displayedViews = primaryKv.views ? Number(primaryKv.views) || views : views;
+
+  const volumeRef = useRef(volumePct);
+  volumeRef.current = volumePct;
+
+  const audioSource = primaryKv.music || CUSTOM_AUDIO_URL || null;
+  const audioSourceRef = useRef(audioSource);
+  audioSourceRef.current = audioSource;
+
+  const attemptAutoPlay = useCallback(async () => {
+    if (!inViewRef.current || manuallyPausedRef.current) return;
+    ambientAudio.setVolume(volumeRef.current / 100);
+    const started = await ambientAudio.start(audioSourceRef.current);
+    if (!inViewRef.current || manuallyPausedRef.current) {
+      ambientAudio.stop();
+      setMusicOn(false);
+      return;
+    }
+    if (started) {
+      setMusicOn(true);
+      setAwaitingGesture(false);
+    } else {
+      setMusicOn(false);
+      setAwaitingGesture(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+
+        if (entry.isIntersecting) {
+          inViewRef.current = true;
+          if (!manuallyPausedRef.current) {
+            attemptAutoPlay();
+          }
+        } else {
+          inViewRef.current = false;
+          manuallyPausedRef.current = false;
+          setAwaitingGesture(false);
+          ambientAudio.stop();
+          setMusicOn(false);
+        }
+      },
+      { threshold: 0.28 }
+    );
+
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      ambientAudio.stopImmediate();
+    };
+  }, [attemptAutoPlay]);
+
+  useEffect(() => {
+    const handleUserActivation = async (e) => {
+      if (e.target?.closest?.('.presence-music-controls')) return;
+      if (inViewRef.current && !manuallyPausedRef.current && !ambientAudio.isPlaying) {
+        attemptAutoPlay();
+      } else {
+        await ambientAudio.unlock(audioSourceRef.current);
+      }
+    };
+
+    window.addEventListener('click', handleUserActivation, { passive: true });
+    window.addEventListener('pointerup', handleUserActivation, { passive: true });
+    window.addEventListener('touchend', handleUserActivation, { passive: true });
+    window.addEventListener('keydown', handleUserActivation, { passive: true });
+
+    return () => {
+      window.removeEventListener('click', handleUserActivation);
+      window.removeEventListener('pointerup', handleUserActivation);
+      window.removeEventListener('touchend', handleUserActivation);
+      window.removeEventListener('keydown', handleUserActivation);
+    };
+  }, [attemptAutoPlay]);
+
+  const toggleMusic = async () => {
+    if (musicOn) {
+      manuallyPausedRef.current = true;
+      setAwaitingGesture(false);
+      ambientAudio.stop();
+      setMusicOn(false);
+    } else {
+      manuallyPausedRef.current = false;
+      ambientAudio.setVolume(volumePct / 100);
+      const started = await ambientAudio.start(audioSource);
+      if (started) {
+        setMusicOn(true);
+        setAwaitingGesture(false);
+      }
+    }
+  };
+
+  const cycleVolume = async () => {
+    const steps = [25, 50, 75, 100];
+    const next = steps[(steps.indexOf(volumePct) + 1) % steps.length];
+    setVolumePct(next);
+    ambientAudio.setVolume(next / 100);
+    if (!musicOn) {
+      manuallyPausedRef.current = false;
+      const started = await ambientAudio.start(audioSource);
+      if (started) {
+        setMusicOn(true);
+        setAwaitingGesture(false);
+      }
+    }
+  };
+
+  return (
+    <section id="presence" ref={sectionRef} className="presence-section">
+      <div className="presence-cards-grid">
+        {DISCORD_PROFILES.map((profileConfig, idx) => (
+          <ProfileCard
+            key={profileConfig.id}
+            profileConfig={profileConfig}
+            entry={byId[profileConfig.id]}
+            isPrimary={idx === 0}
+            displayedViews={displayedViews}
+            musicOn={musicOn}
+            awaitingGesture={awaitingGesture}
+            volumePct={volumePct}
+            onToggleMusic={toggleMusic}
+            onCycleVolume={cycleVolume}
+            onNotify={onNotify}
+          />
+        ))}
       </div>
     </section>
   );

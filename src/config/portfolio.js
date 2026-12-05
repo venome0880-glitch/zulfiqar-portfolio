@@ -1,7 +1,23 @@
-export const DISCORD_ID = '307507530647732224';
+export const DISCORD_PROFILES = [
+  {
+    id: '1305905862170116096',
+    label: 'Primary Node',
+    fallbackDisplayName: 'ŻULFIQAR',
+    fallbackUsername: '1305905862170116096',
+  },
+  {
+    id: '307507530647732224',
+    label: 'Secondary Node',
+    fallbackDisplayName: 'ŻULFIQAR // II',
+    fallbackUsername: '307507530647732224',
+  },
+];
+
+export const DISCORD_ID = DISCORD_PROFILES[0].id;
+export const DISCORD_IDS = DISCORD_PROFILES.map((p) => p.id);
 
 // Fallback display name & handle used before Lanyard live sync is active
-// (once 307507530647732224 joins discord.gg/lanyard, live Discord profile data takes over).
+// (once each account joins discord.gg/lanyard, live Discord profile data takes over).
 export const DEFAULT_BRAND_NAME = 'ŻULFIQAR';
 export const DEFAULT_USERNAME = 'zulfiqar';
 
@@ -23,7 +39,7 @@ export const AUDIO_TRACK_META = {
   albumUrl: 'https://open.spotify.com/album/1rrOSTWKuSmfuGZaNiN1FW',
 };
 
-// Social icon grid shown on the Presence Card.
+// Social icon grid shown on each Presence Card.
 // Add links here or override via Lanyard KV (e.g., kv.github, kv.instagram).
 export const SOCIAL_LINKS = [
   {
@@ -31,7 +47,7 @@ export const SOCIAL_LINKS = [
     label: 'Discord',
     url: `https://discord.com/users/${DISCORD_ID}`,
     kvKey: 'discord',
-    copyValue: DEFAULT_USERNAME,
+    useProfileDiscordUrl: true,
   },
 ];
 
@@ -45,9 +61,9 @@ export const SHOWCASE_PROJECTS = [
     category: 'Live Portfolio',
     title: 'DISCORD PRESENCE NODE',
     description:
-      'Real-time Lanyard WebSocket portfolio streaming Discord status, custom presence, Spotify tracks, and interactive 3D visuals.',
-    domain: 'discord.com/users/307507530647732224',
-    url: `https://discord.com/users/${DISCORD_ID}`,
+      'Real-time Lanyard WebSocket portfolio streaming dual Discord profiles, status, Spotify tracks, and interactive 3D visuals.',
+    domain: 'discord.com/users/1305905862170116096',
+    url: 'https://discord.com/users/1305905862170116096',
     featured: true,
     stack: ['React', 'Lanyard WS', 'Web Audio', '3D CSS'],
   },
@@ -80,7 +96,7 @@ export const SHOWCASE_PROJECTS = [
 ];
 
 // Direct communication channels shown in the Contact card.
-// Discord username updates automatically from Lanyard once monitored.
+// Discord usernames update automatically from Lanyard once monitored.
 export const CONTACT_CONFIG = {
   instagram: {
     label: 'Instagram',
