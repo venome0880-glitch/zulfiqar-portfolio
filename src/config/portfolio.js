@@ -21,8 +21,8 @@ export const DISCORD_IDS = DISCORD_PROFILES.map((p) => p.id);
 export const DEFAULT_BRAND_NAME = 'ŻULFIQAR';
 export const DEFAULT_USERNAME = 'zulfiqar';
 
-// Set to a string to force a custom Hero/Navbar wordmark, or keep null to use live Lanyard name.
-export const HERO_TITLE_OVERRIDE = null;
+// Brand Hero/Navbar wordmark (keeps individual Discord cards showing live Discord names).
+export const HERO_TITLE_OVERRIDE = 'ZIGSAW';
 
 // Optional custom banner URL (or Lanyard KV `banner`).
 // Leave null to automatically render Discord nameplate or monochrome avatar backdrop.
