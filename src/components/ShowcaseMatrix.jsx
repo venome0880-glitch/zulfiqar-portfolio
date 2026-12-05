@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
-import { SHOWCASE_PROJECTS } from '../config/portfolio';
+import { DISCORD_ID, SHOWCASE_PROJECTS } from '../config/portfolio';
 import { getAvatarUrl } from '../utils/discord';
 
 export default function ShowcaseMatrix({ lanyard, brandTitle }) {
   const [selectedProject, setSelectedProject] = useState(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const avatarUrl = getAvatarUrl(lanyard?.discord_user, 64);
+  const avatarUrl = getAvatarUrl(lanyard?.discord_user || { id: DISCORD_ID }, 64);
 
   const handleMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();

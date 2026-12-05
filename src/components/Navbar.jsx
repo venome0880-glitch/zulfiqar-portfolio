@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { DISCORD_ID } from '../config/portfolio';
 import { getAvatarUrl, getStatusMeta } from '../utils/discord';
 
 const NAV_ITEMS = [
@@ -11,7 +12,7 @@ const NAV_ITEMS = [
 export default function Navbar({ lanyard, activeSection, brandTitle }) {
   const user = lanyard?.discord_user;
   const statusMeta = getStatusMeta(lanyard?.discord_status);
-  const avatarUrl = getAvatarUrl(user, 128);
+  const avatarUrl = getAvatarUrl(user || { id: DISCORD_ID }, 128);
 
   return (
     <header className="navbar-wrap">

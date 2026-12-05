@@ -15,19 +15,21 @@ export default function ContactSection({ lanyard, onNotify }) {
   const emailAddress = kv.email || CONTACT_CONFIG.email.address;
 
   const channels = [
-    {
-      id: 'instagram',
-      name: CONTACT_CONFIG.instagram.label,
-      tag: CONTACT_CONFIG.instagram.subtitle,
-      value: instagramHandle,
-      url: instagramUrl,
-      iconColor: '#f472b6',
-      icon: (
-        <span style={{ color: '#f472b6', width: 18, height: 18, display: 'flex' }}>
-          <SocialIconSvg id="instagram" />
-        </span>
-      ),
-    },
+    instagramUrl && instagramHandle
+      ? {
+          id: 'instagram',
+          name: CONTACT_CONFIG.instagram.label,
+          tag: CONTACT_CONFIG.instagram.subtitle,
+          value: instagramHandle,
+          url: instagramUrl,
+          iconColor: '#f472b6',
+          icon: (
+            <span style={{ color: '#f472b6', width: 18, height: 18, display: 'flex' }}>
+              <SocialIconSvg id="instagram" />
+            </span>
+          ),
+        }
+      : null,
     {
       id: 'discord',
       name: CONTACT_CONFIG.discord.label,
@@ -41,16 +43,18 @@ export default function ContactSection({ lanyard, onNotify }) {
         </span>
       ),
     },
-    {
-      id: 'email',
-      name: CONTACT_CONFIG.email.label,
-      tag: CONTACT_CONFIG.email.subtitle,
-      value: emailAddress,
-      url: `mailto:${emailAddress}`,
-      iconColor: '#e2e8f0',
-      icon: <Mail size={18} style={{ color: '#e2e8f0' }} />,
-    },
-  ];
+    emailAddress
+      ? {
+          id: 'email',
+          name: CONTACT_CONFIG.email.label,
+          tag: CONTACT_CONFIG.email.subtitle,
+          value: emailAddress,
+          url: `mailto:${emailAddress}`,
+          iconColor: '#e2e8f0',
+          icon: <Mail size={18} style={{ color: '#e2e8f0' }} />,
+        }
+      : null,
+  ].filter(Boolean);
 
   const handleCopy = async (id, value, label) => {
     try {
@@ -127,19 +131,21 @@ export default function ContactSection({ lanyard, onNotify }) {
 
         <div className="contact-cta-row">
           <a
-            href={instagramUrl}
+            href={instagramUrl || `https://discord.com/users/${DISCORD_ID}`}
             target="_blank"
             rel="noreferrer"
             className="contact-btn-primary"
           >
-            <span>MESSAGE ON INSTAGRAM</span>
+            <span>{instagramUrl ? 'MESSAGE ON INSTAGRAM' : 'MESSAGE ON DISCORD'}</span>
             <Send size={14} />
           </a>
 
-          <a href={`mailto:${emailAddress}`} className="contact-btn-secondary">
-            <Mail size={14} />
-            <span>SEND EMAIL</span>
-          </a>
+          {emailAddress && (
+            <a href={`mailto:${emailAddress}`} className="contact-btn-secondary">
+              <Mail size={14} />
+              <span>SEND EMAIL</span>
+            </a>
+          )}
         </div>
       </div>
     </section>

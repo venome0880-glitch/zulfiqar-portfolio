@@ -15,6 +15,8 @@ import {
   AUDIO_TRACK_META,
   CUSTOM_AUDIO_URL,
   CUSTOM_BANNER_URL,
+  DEFAULT_BRAND_NAME,
+  DEFAULT_USERNAME,
   DISCORD_ID,
   SOCIAL_LINKS,
 } from '../config/portfolio';
@@ -31,20 +33,20 @@ import {
 import { ambientAudio } from '../utils/ambientAudio';
 import { SocialIconSvg } from './SocialIcons';
 
-export default function PresenceCard({ lanyard, profile, loading, onNotify }) {
+export default function PresenceCard({ lanyard, profile, loading, errorCode, onNotify }) {
   const user = lanyard?.discord_user;
   const kv = lanyard?.kv || {};
   const statusMeta = getStatusMeta(lanyard?.discord_status);
 
-  const avatarUrl = getAvatarUrl(user, 512);
+  const avatarUrl = getAvatarUrl(user || { id: DISCORD_ID }, 512);
   const decorationUrl = getAvatarDecorationUrl(user, 240);
   const nameplate = getNameplateAssets(user);
   const clanTag = getClanTag(user) || getClanTag(profile?.user);
   const badges = getProfileBadges(profile, user?.public_flags);
 
   const displayName =
-    user?.global_name || user?.display_name || user?.username || (loading ? 'SYNCING...' : 'DISCORD USER');
-  const username = user?.username || 'venome03';
+    user?.global_name || user?.display_name || user?.username || (loading ? 'SYNCING...' : DEFAULT_BRAND_NAME);
+  const username = user?.username || DEFAULT_USERNAME;
 
   const activities = lanyard?.activities || [];
   const customStatus = activities.find((a) => a.type === 4);
@@ -234,12 +236,17 @@ export default function PresenceCard({ lanyard, profile, loading, onNotify }) {
 
   const statusText =
     customStatus?.state ||
-    (primaryActivity ? `${primaryActivity.name}` : `Currently ${statusMeta.label.toLowerCase()}`);
+    (primaryActivity
+      ? `${primaryActivity.name}`
+      : errorCode === 'user_not_monitored'
+        ? 'Join discord.gg/lanyard for live sync'
+        : `Currently ${statusMeta.label.toLowerCase()}`);
 
   const handleSocialClick = (e, item, resolvedUrl) => {
     if (item.id === 'discord' && item.copyValue) {
-      navigator.clipboard?.writeText(username).catch(() => { });
-      onNotify?.(`Copied Discord @${username} & opened profile`);
+      const textToCopy = user?.username || DISCORD_ID;
+      navigator.clipboard?.writeText(textToCopy).catch(() => { });
+      onNotify?.(`Copied Discord ${textToCopy} & opened profile`);
     }
     if (resolvedUrl.startsWith('#')) {
       e.preventDefault();

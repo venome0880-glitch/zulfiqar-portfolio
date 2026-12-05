@@ -1,15 +1,19 @@
-export const DISCORD_ID = '1508400186622218250';
+export const DISCORD_ID = '307507530647732224';
 
-// Set to a string like 'VENOME' to override the Hero/Navbar brand wordmark,
-// or keep null to derive it dynamically from your live Lanyard profile.
+// Fallback display name & handle used before Lanyard live sync is active
+// (once 307507530647732224 joins discord.gg/lanyard, live Discord profile data takes over).
+export const DEFAULT_BRAND_NAME = 'ŻULFIQAR';
+export const DEFAULT_USERNAME = 'zulfiqar';
+
+// Set to a string to force a custom Hero/Navbar wordmark, or keep null to use live Lanyard name.
 export const HERO_TITLE_OVERRIDE = null;
 
 // Optional custom banner URL (or Lanyard KV `banner`).
-// Leave null to automatically render your Discord nameplate or monochrome avatar backdrop.
+// Leave null to automatically render Discord nameplate or monochrome avatar backdrop.
 export const CUSTOM_BANNER_URL = null;
 
 // Spotify album track audio ("FUNK TAKA" from open.spotify.com/album/1rrOSTWKuSmfuGZaNiN1FW)
-// Can also be overridden dynamically via Lanyard KV `music`.
+// Can also be overridden dynamically via Lanyard KV `music` or replaced with any MP3 URL.
 export const CUSTOM_AUDIO_URL =
   'https://p.scdn.co/mp3-preview/5056c6da5e664080f006b74b63aaf08e4ed2f8cf';
 
@@ -19,155 +23,82 @@ export const AUDIO_TRACK_META = {
   albumUrl: 'https://open.spotify.com/album/1rrOSTWKuSmfuGZaNiN1FW',
 };
 
-// Social icon grid (centered icons for verified user profiles).
-// Any link can also be overridden dynamically via Lanyard KV (e.g., kv.github, kv.instagram).
+// Social icon grid shown on the Presence Card.
+// Add links here or override via Lanyard KV (e.g., kv.github, kv.instagram).
 export const SOCIAL_LINKS = [
   {
     id: 'discord',
     label: 'Discord',
     url: `https://discord.com/users/${DISCORD_ID}`,
     kvKey: 'discord',
-    copyValue: 'venome03',
-  },
-  {
-    id: 'instagram',
-    label: 'Instagram',
-    url: 'https://www.instagram.com/shuvo.oovi',
-    kvKey: 'instagram',
-  },
-  {
-    id: 'spotify',
-    label: 'Spotify',
-    url: 'https://open.spotify.com/user/316p65leybhjfsnwjjcjbi7nzo34',
-    kvKey: 'spotify',
-  },
-  {
-    id: 'steam',
-    label: 'Steam',
-    url: 'https://steamcommunity.com/profiles/76561198645616921/home',
-    kvKey: 'steam',
-  },
-  {
-    id: 'github',
-    label: 'GitHub',
-    url: 'https://github.com/venome0880-glitch',
-    kvKey: 'github',
-  },
-  {
-    id: 'roblox',
-    label: 'Roblox',
-    url: 'https://www.roblox.com/users/12097388738/profile',
-    kvKey: 'roblox',
-  },
-  {
-    id: 'soundcloud',
-    label: 'SoundCloud',
-    url: 'https://soundcloud.com/venome-22',
-    kvKey: 'soundcloud',
-  },
-  {
-    id: 'pinterest',
-    label: 'Pinterest',
-    url: 'https://www.pinterest.com/venome0880/',
-    kvKey: 'pinterest',
-  },
-  {
-    id: 'twitch',
-    label: 'Twitch',
-    url: 'https://www.twitch.tv/vennome0880',
-    kvKey: 'twitch',
+    copyValue: DEFAULT_USERNAME,
   },
 ];
 
 // Showcase items displayed inside the 3D floating Architecture Matrix.
+// Replace with Żulfiqar's own websites, bots, or repositories.
 export const SHOWCASE_PROJECTS = [
   {
-    id: 'neon-void',
+    id: 'discord-presence',
     status: 'ONLINE',
-    tech: 'Discord Bot',
-    category: 'Live Platform',
-    title: 'NEON VOID',
+    tech: 'React',
+    category: 'Live Portfolio',
+    title: 'DISCORD PRESENCE NODE',
     description:
-      'All-in-one Discord bot for community moderation, high-quality music, server tag rewards, ticketing, leveling, and real-time dashboard management.',
-    domain: 'neonvoid.site',
-    url: 'https://neonvoid.site/',
+      'Real-time Lanyard WebSocket portfolio streaming Discord status, custom presence, Spotify tracks, and interactive 3D visuals.',
+    domain: 'discord.com/users/307507530647732224',
+    url: `https://discord.com/users/${DISCORD_ID}`,
     featured: true,
-    stack: ['Discord Bot', 'Music Engine', 'Moderation', 'Web Dashboard'],
+    stack: ['React', 'Lanyard WS', 'Web Audio', '3D CSS'],
   },
   {
-    id: 'moon-dashboard',
+    id: 'bot-automation',
     status: 'ONLINE',
-    tech: 'Railway',
-    category: 'Music Dashboard',
-    title: 'MOON DASHBOARD',
+    tech: 'Node.js',
+    category: 'Discord Systems',
+    title: 'COMMUNITY AUTOMATION',
     description:
-      'Real-time Discord music dashboard for controlling playback, queue management, and server music settings with a modern web interface.',
-    domain: 'moon-production-1b2b5be8.up.railway.app',
-    url: 'https://moon-production-1b2b5be8.up.railway.app/',
+      'Modular Discord automation workflows for role management, moderation hooks, and responsive community utilities.',
+    domain: 'presence // zulfiqar',
+    url: '#presence',
     featured: true,
-    stack: ['Music Control', 'Live Queue', 'Railway Cloud', 'Web UI'],
+    stack: ['Node.js', 'Discord API', 'Webhooks'],
   },
   {
-    id: 'kirala',
+    id: 'cloud-interface',
     status: null,
     tech: 'TypeScript',
-    category: 'Bot & Dashboard',
-    title: 'KIRALA',
+    category: 'Web Interface',
+    title: 'DARK GLASS DASHBOARD',
     description:
-      'Production-grade Discord bot and web dashboard featuring unified slash-command and web logic engineered for modern communities.',
-    domain: 'github.com/venome0880-glitch/kirala',
-    url: 'https://github.com/venome0880-glitch/kirala',
+      'Minimalist dark-glass web interface engineered with smooth 3D perspective motion, real-time telemetry, and responsive design.',
+    domain: 'contact // zulfiqar',
+    url: '#contact',
     featured: true,
-    stack: ['TypeScript', 'Discord Bot', 'Web Dashboard', 'Unified Logic'],
-  },
-  {
-    id: 'discord-welcome-selfbot',
-    status: null,
-    tech: 'Python',
-    category: 'Automation',
-    title: 'DISCORD WELCOME SELFBOT',
-    description:
-      'Discord self-bot driven by a single .setwelcome command that posts an automated welcome message and dashboard when a member joins.',
-    domain: 'github.com/venome0880-glitch/discord-welcome-selfbot',
-    url: 'https://github.com/venome0880-glitch/discord-welcome-selfbot',
-    featured: true,
-    stack: ['Python', 'Discord Automation', 'Welcome Flow'],
-  },
-  {
-    id: 'truth-and-dare',
-    status: null,
-    tech: 'HTML5',
-    category: 'Interactive App',
-    title: 'TRUTH OR DARE SPINNER',
-    description:
-      'Interactive party game player wheel spinner built with HTML5 Canvas, Tailwind CSS, Web Audio API, turn announcements, and curated challenges.',
-    domain: 'github.com/venome0880-glitch/truth-and-dare-',
-    url: 'https://github.com/venome0880-glitch/truth-and-dare-',
-    featured: true,
-    stack: ['HTML5 Canvas', 'Tailwind CSS', 'Web Audio API', 'JavaScript'],
+    stack: ['TypeScript', 'Vite', 'Modern CSS'],
   },
 ];
 
 // Direct communication channels shown in the Contact card.
-// Discord username updates automatically from Lanyard when available.
+// Discord username updates automatically from Lanyard once monitored.
 export const CONTACT_CONFIG = {
   instagram: {
     label: 'Instagram',
     subtitle: 'Fastest Direct Response',
-    handle: '@shuvo.oovi',
-    url: 'https://www.instagram.com/shuvo.oovi',
+    handle: null,
+    url: null,
     kvKey: 'instagram',
   },
   discord: {
     label: 'Discord',
     subtitle: 'Realtime Dev Node',
-    fallbackHandle: '@venome03',
+    fallbackHandle: `ID: ${DISCORD_ID}`,
     url: `https://discord.com/users/${DISCORD_ID}`,
   },
   email: {
     label: 'Email',
     subtitle: 'Direct Mail Protocol',
-    address: 'venome0880@gmail.com',
+    address: null,
     kvKey: 'email',
   },
 };

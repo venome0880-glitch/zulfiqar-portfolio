@@ -9,6 +9,7 @@ export function useLanyard(discordId) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [errorCode, setErrorCode] = useState(null);
   const [connectionState, setConnectionState] = useState('connecting');
 
   const wsRef = useRef(null);
@@ -27,13 +28,19 @@ export function useLanyard(discordId) {
         const res = await fetch(`${LANYARD_REST_BASE}/${discordId}`, {
           signal: controller.signal,
         });
+        const json = await res.json().catch(() => null);
         if (!res.ok) {
-          throw new Error(`Lanyard REST returned HTTP ${res.status}`);
+          if (!cancelled) {
+            setErrorCode(json?.error?.code || `http_${res.status}`);
+            setError(json?.error?.message || `Lanyard REST returned HTTP ${res.status}`);
+            setLoading(false);
+          }
+          return;
         }
-        const json = await res.json();
         if (!cancelled && json?.success && json?.data) {
           setData(json.data);
           setError(null);
+          setErrorCode(null);
           setLoading(false);
           setConnectionState((prev) => (prev === 'live' ? 'live' : 'rest'));
         }
@@ -103,6 +110,7 @@ export function useLanyard(discordId) {
               setData(payload.d);
               setLoading(false);
               setError(null);
+              setErrorCode(null);
               setConnectionState('live');
             }
           } catch {
@@ -165,5 +173,5 @@ export function useLanyard(discordId) {
     };
   }, [discordId]);
 
-  return { data, profile, loading, error, connectionState };
+  return { data, profile, loading, error, errorCode, connectionState };
 }

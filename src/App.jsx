@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CUSTOM_AUDIO_URL, DISCORD_ID, HERO_TITLE_OVERRIDE } from './config/portfolio';
+import {
+  CUSTOM_AUDIO_URL,
+  DEFAULT_BRAND_NAME,
+  DISCORD_ID,
+  HERO_TITLE_OVERRIDE,
+} from './config/portfolio';
 import { useLanyard } from './hooks/useLanyard';
 import { ambientAudio } from './utils/ambientAudio';
 import EnterOverlay from './components/EnterOverlay';
@@ -25,7 +30,7 @@ const PARTICLES = [
 ];
 
 export default function App() {
-  const { data: lanyard, profile, loading } = useLanyard(DISCORD_ID);
+  const { data: lanyard, profile, loading, errorCode } = useLanyard(DISCORD_ID);
   const [activeSection, setActiveSection] = useState('home');
   const [entered, setEntered] = useState(false);
   const [toast, setToast] = useState(null);
@@ -42,7 +47,7 @@ export default function App() {
     if (HERO_TITLE_OVERRIDE) return HERO_TITLE_OVERRIDE;
     if (lanyard?.kv?.title) return lanyard.kv.title;
     const user = lanyard?.discord_user;
-    return (user?.global_name || user?.display_name || user?.username || 'VENOME03').toUpperCase();
+    return (user?.global_name || user?.display_name || user?.username || DEFAULT_BRAND_NAME).toUpperCase();
   }, [lanyard]);
 
   // Keep document title synchronized with live Discord display name
@@ -114,7 +119,13 @@ export default function App() {
 
       <main className="page-shell">
         <Hero brandTitle={brandTitle} />
-        <PresenceCard lanyard={lanyard} profile={profile} loading={loading} onNotify={showToast} />
+        <PresenceCard
+          lanyard={lanyard}
+          profile={profile}
+          loading={loading}
+          errorCode={errorCode}
+          onNotify={showToast}
+        />
         <ShowcaseMatrix lanyard={lanyard} brandTitle={brandTitle} />
         <ContactSection
           lanyard={lanyard}
